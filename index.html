@@ -75,6 +75,7 @@ body.session main{padding-top:12px}
 </header>
 <nav>
 <button id="tab-practice" class="on" onclick="showTab('practice')">练习</button>
+<button id="tab-memo" onclick="showTab('memo')">背题</button>
 <button id="tab-exam" onclick="showTab('exam')">考试</button>
 <button id="tab-search" onclick="showTab('search')">检索</button>
 <button id="tab-wrong" onclick="showTab('wrong')">错题本 <span id="wrongBadge"></span></button>
@@ -108,6 +109,35 @@ body.session main{padding-top:12px}
       <span class="mut" id="pStats2"></span>
     </div>
     <div id="pBox"></div>
+  </div>
+</section>
+
+<!-- 背题 -->
+<section id="view-memo" class="hidden">
+  <div id="mSetup">
+  <div class="card">
+    <div class="row">
+      <select id="mChapter" onchange="buildMemo()"></select>
+      <select id="mType" onchange="buildMemo()">
+        <option value="all">全部题型</option><option value="0">只背单选</option><option value="1">只背多选</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="seg">
+        <button id="mOrdSeq" class="on" onclick="setMemoOrder('seq')">顺序背</button>
+        <button id="mOrdRand" onclick="setMemoOrder('rand')">随机背</button>
+      </div>
+      <span class="mut">不用作答，正确选项直接标绿，一道一道往下背</span>
+    </div>
+  </div>
+  <button class="btn" style="width:100%" onclick="startMemo()">开始背题</button>
+  <p class="mut center" id="mCount" style="margin-top:10px"></p>
+  </div>
+  <div id="mSession" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn ghost small" onclick="exitMemo()">← 返回</button>
+    </div>
+    <div id="mBox"></div>
   </div>
 </section>
 
@@ -185,7 +215,7 @@ function addWrong(id){ if(!wrongSet.has(id)){ wrongSet.add(id); saveWrong(); } }
 
 /* ---------- 页签 ---------- */
 function showTab(t){
-  ['practice','exam','wrong','search'].forEach(x=>{
+  ['practice','memo','exam','wrong','search'].forEach(x=>{
     document.getElementById('view-'+x).classList.toggle('hidden', x!==t);
     document.getElementById('tab-'+x).classList.toggle('on', x===t);
   });
@@ -208,7 +238,9 @@ function questionHTML(q, st, opts){
     } else if(st.sel.has(L)) cls+=' sel';
     h += '<button class="'+cls+'" '+(st.judged?'disabled':'')+' onclick="'+opts.onPick+'(\''+L+'\')"><span class="k">'+L+'</span><span>'+esc(o)+'</span></button>';
   });
-  if(st.judged){
+  if(st.judged && opts.memo){
+    h += '<div class="feedback ok">正确答案：<b>'+q[5]+'</b></div>';
+  } else if(st.judged){
     const ok = [...st.sel].sort().join('')===q[5];
     h += '<div class="feedback '+(ok?'ok':'bad')+'">'+(ok?'✓ 回答正确':'✗ 回答错误，你的答案：'+([...st.sel].sort().join('')||'未作答'))+'　正确答案：<b>'+q[5]+'</b></div>';
   }
@@ -226,6 +258,7 @@ function fillChapters(sel, allLabel){
 fillChapters(document.getElementById('pChapter'),'全部章节');
 fillChapters(document.getElementById('wChapter'),'全部章节');
 fillChapters(document.getElementById('sChapter'),'全部章节');
+fillChapters(document.getElementById('mChapter'),'全部章节');
 
 function setOrder(o){
   pOrder=o;
@@ -319,6 +352,70 @@ function movePractice(d){
   renderPractice();
   window.scrollTo(0,0);
 }
+
+/* ---------- 背题模式 ---------- */
+let mOrder='seq', mList=[], mIdx=0;
+function setMemoOrder(o){
+  mOrder=o;
+  document.getElementById('mOrdSeq').classList.toggle('on',o==='seq');
+  document.getElementById('mOrdRand').classList.toggle('on',o==='rand');
+  buildMemo();
+}
+function buildMemo(){
+  const ch=+document.getElementById('mChapter').value;
+  const tp=document.getElementById('mType').value;
+  mList = QS.filter(q=>(ch<0||q[0]===ch)&&(tp==='all'||q[1]===+tp));
+  if(mOrder==='rand') mList = shuffle(mList);
+  mIdx=0;
+  document.getElementById('mCount').textContent='共 '+mList.length+' 题';
+}
+function startMemo(){
+  buildMemo();
+  document.getElementById('mSetup').classList.add('hidden');
+  document.getElementById('mSession').classList.remove('hidden');
+  document.body.classList.add('session');
+  renderMemo();
+  window.scrollTo(0,0);
+}
+function exitMemo(){
+  document.getElementById('mSession').classList.add('hidden');
+  document.getElementById('mSetup').classList.remove('hidden');
+  document.body.classList.remove('session');
+  window.scrollTo(0,0);
+}
+function renderMemo(){
+  const box=document.getElementById('mBox');
+  if(!mList.length){ box.innerHTML='<div class="card center mut">没有符合条件的题目</div>'; return; }
+  const q=mList[mIdx];
+  let h='<div class="card">';
+  h+='<div class="meta"><span>第 '+(mIdx+1)+' / '+mList.length+' 题'+(mOrder==='rand'?'（随机）':'')+'</span><button class="btn ghost small" id="mMarkBtn" onclick="toggleMemoMark()"></button></div>';
+  h+='<div class="bar"><i style="width:'+((mIdx+1)/mList.length*100)+'%"></i></div>';
+  h+=questionHTML(q,{sel:new Set(),judged:true},{onPick:'noopPick',memo:true});
+  h+='<div class="navbtns"><button class="btn ghost" onclick="moveMemo(-1)" '+(mIdx===0?'disabled':'')+'>上一题</button>';
+  h+='<button class="btn" onclick="moveMemo(1)">'+(mIdx===mList.length-1?'背完了':'下一题')+'</button></div></div>';
+  box.innerHTML=h;
+  updateMemoMarkBtn();
+}
+function noopPick(){}
+function updateMemoMarkBtn(){
+  const b=document.getElementById('mMarkBtn'); if(!b) return;
+  b.textContent = wrongSet.has(mList[mIdx].id) ? '★ 已在错题本' : '☆ 标记本题';
+}
+function toggleMemoMark(){
+  const id=mList[mIdx].id;
+  if(wrongSet.has(id)){ wrongSet.delete(id); saveWrong(); } else addWrong(id);
+  updateMemoMarkBtn();
+}
+function moveMemo(d){
+  if(d>0 && mIdx===mList.length-1){
+    document.getElementById('mBox').innerHTML='<div class="card center"><p><b>这一组背完了</b></p><p class="mut">共 '+mList.length+' 题</p><button class="btn" onclick="exitMemo()">返回</button></div>';
+    return;
+  }
+  mIdx=Math.min(mList.length-1,Math.max(0,mIdx+d));
+  renderMemo();
+  window.scrollTo(0,0);
+}
+buildMemo();
 
 /* ---------- 考试模式 ---------- */
 let exam=null, timerInt=null;
