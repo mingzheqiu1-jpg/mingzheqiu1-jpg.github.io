@@ -95,6 +95,7 @@ body.session main{padding-top:12px}
       <div class="seg">
         <button id="ordSeq" class="on" onclick="setOrder('seq')">顺序练习</button>
         <button id="ordRand" onclick="setOrder('rand')">随机练习</button>
+        <button id="ordNew" onclick="setOrder('new')">未做过的</button>
       </div>
       <button class="btn ghost small" id="reshuffle" onclick="buildPractice()" style="display:none">换一批顺序</button>
       <span class="mut" id="pStats"></span>
@@ -227,6 +228,9 @@ function addWrong(id){ if(!wrongSet.has(id)){ wrongSet.add(id); saveWrong(); } }
 const CKEY='maogai_wrongcount_v1';
 let wrongCount = JSON.parse(localStorage.getItem(CKEY)||'{}');
 function bumpWrong(id){ wrongCount[id]=(wrongCount[id]||0)+1; localStorage.setItem(CKEY, JSON.stringify(wrongCount)); addWrong(id); }
+const DKEY='maogai_done_v1';
+let doneSet = new Set(JSON.parse(localStorage.getItem(DKEY)||'[]'));
+function markDone(id){ if(!doneSet.has(id)){ doneSet.add(id); localStorage.setItem(DKEY, JSON.stringify([...doneSet])); } }
 const EKEY='maogai_exams_v1';
 let examHistory = JSON.parse(localStorage.getItem(EKEY)||'[]');
 
@@ -282,6 +286,7 @@ function setOrder(o){
   pOrder=o;
   document.getElementById('ordSeq').classList.toggle('on',o==='seq');
   document.getElementById('ordRand').classList.toggle('on',o==='rand');
+  document.getElementById('ordNew').classList.toggle('on',o==='new');
   document.getElementById('reshuffle').style.display = o==='rand'?'':'none';
   buildPractice();
 }
@@ -290,8 +295,9 @@ function buildPractice(){
   const tp=document.getElementById('pType').value;
   pList = QS.filter(q=>(ch<0||q[0]===ch)&&(tp==='all'||q[1]===+tp));
   if(pOrder==='rand') pList = shuffle(pList);
+  if(pOrder==='new') pList = pList.filter(q=>!doneSet.has(q.id));
   pIdx=0; pDone=0; pRight=0;
-  document.getElementById('pCount').textContent='共 '+pList.length+' 题';
+  document.getElementById('pCount').textContent = pOrder==='new' ? ('还有 '+pList.length+' 道没做过') : ('共 '+pList.length+' 题');
   document.getElementById('pStats').textContent='';
   if(!document.getElementById('pSession').classList.contains('hidden')) renderPractice();
 }
@@ -314,7 +320,7 @@ function renderPractice(){
   const stTxt = pDone? ('本轮已答 '+pDone+' 题，答对 '+pRight+' 题') : '';
   document.getElementById('pStats').textContent = stTxt;
   document.getElementById('pStats2').textContent = stTxt;
-  if(!pList.length){ box.innerHTML='<div class="card center mut">没有符合条件的题目</div>'; return; }
+  if(!pList.length){ box.innerHTML='<div class="card center mut">'+(pOrder==='new'?'这个范围的题都做过了 🎉':'没有符合条件的题目')+'</div>'; return; }
   const q=pList[pIdx];
   pState={sel:new Set(), judged:false};
   let h='<div class="card">';
@@ -353,7 +359,7 @@ function pickPractice(L){
 function judgePractice(){
   if(pState.judged || !pState.sel.size) return;
   const q=pList[pIdx];
-  pState.judged=true; pDone++;
+  pState.judged=true; pDone++; markDone(q.id);
   const ok=[...pState.sel].sort().join('')===q[5];
   if(ok) pRight++; else bumpWrong(q.id);
   keepScroll(()=>{ document.getElementById('pQ').innerHTML=questionHTML(q,pState,{onPick:'pickPractice'}); renderPracticeActions(); });
@@ -502,6 +508,7 @@ function submitExam(auto){
   let sScore=0,mScore=0;
   let markedN=0;
   exam.list.forEach((q,i)=>{
+    if(exam.answers[i].size) markDone(q.id);
     const ok=[...exam.answers[i]].sort().join('')===q[5];
     if(ok){ if(q[1]===0)sScore++; else mScore++; }
     else bumpWrong(q.id);
@@ -639,6 +646,7 @@ function judgeRedo(){
   if(redo.state.judged || !redo.state.sel.size) return;
   redo.state.judged=true;
   const q=redo.list[redo.idx];
+  markDone(q.id);
   if([...redo.state.sel].sort().join('')!==q[5]) bumpWrong(q.id);
   keepScroll(()=>{ document.getElementById('rQ').innerHTML=questionHTML(redo.list[redo.idx],redo.state,{onPick:'pickRedo'}); renderRedoActions(); });
 }
