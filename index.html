@@ -151,6 +151,7 @@ body.session main{padding-top:12px}
       <label class="chk"><input type="checkbox" id="timerOn" checked> 30分钟倒计时，到时自动交卷（和12月27日机考时长一致；取消勾选则不限时）</label>
     </div>
     <button class="btn" style="width:100%" onclick="startExam()">开始考试</button>
+    <div id="examHistory"></div>
   </div>
   <div id="examBox" class="hidden"></div>
   <div id="examResult" class="hidden"></div>
@@ -167,7 +168,18 @@ body.session main{padding-top:12px}
     </div>
     <p class="mut" id="wCount" style="margin:10px 0 0"></p>
   </div>
+  <div class="seg" style="margin-bottom:12px">
+    <button id="wTabList" class="on" onclick="showWrongPage('list')">错题列表</button>
+    <button id="wTabFreq" onclick="showWrongPage('freq')">高频错点</button>
+  </div>
   <div class="card" id="wListCard"><div id="wList"></div></div>
+  <div class="card hidden" id="wFreqCard">
+    <div class="row" style="justify-content:space-between">
+      <span class="mut" id="hfCount"></span>
+      <button class="btn small" onclick="startFreqRedo()">高频错题重练</button>
+    </div>
+    <div id="hfList" style="margin-top:10px"></div>
+  </div>
   </div>
   <div id="rSession" class="hidden">
     <div class="row" style="margin-bottom:10px">
@@ -212,6 +224,11 @@ let wrongSet = new Set(JSON.parse(localStorage.getItem(WKEY)||'[]'));
 function saveWrong(){ localStorage.setItem(WKEY, JSON.stringify([...wrongSet]));
   document.getElementById('wrongBadge').textContent = wrongSet.size? '('+wrongSet.size+')':''; }
 function addWrong(id){ if(!wrongSet.has(id)){ wrongSet.add(id); saveWrong(); } }
+const CKEY='maogai_wrongcount_v1';
+let wrongCount = JSON.parse(localStorage.getItem(CKEY)||'{}');
+function bumpWrong(id){ wrongCount[id]=(wrongCount[id]||0)+1; localStorage.setItem(CKEY, JSON.stringify(wrongCount)); addWrong(id); }
+const EKEY='maogai_exams_v1';
+let examHistory = JSON.parse(localStorage.getItem(EKEY)||'[]');
 
 /* ---------- 页签 ---------- */
 function showTab(t){
@@ -220,6 +237,7 @@ function showTab(t){
     document.getElementById('tab-'+x).classList.toggle('on', x===t);
   });
   if(t==='wrong') renderWrong();
+  if(t==='exam') renderExamHistory();
   window.scrollTo(0,0);
 }
 
@@ -337,7 +355,7 @@ function judgePractice(){
   const q=pList[pIdx];
   pState.judged=true; pDone++;
   const ok=[...pState.sel].sort().join('')===q[5];
-  if(ok) pRight++; else addWrong(q.id);
+  if(ok) pRight++; else bumpWrong(q.id);
   keepScroll(()=>{ document.getElementById('pQ').innerHTML=questionHTML(q,pState,{onPick:'pickPractice'}); renderPracticeActions(); });
   const stTxt2='本轮已答 '+pDone+' 题，答对 '+pRight+' 题';
   document.getElementById('pStats').textContent=stTxt2;
@@ -418,6 +436,23 @@ function moveMemo(d){
 buildMemo();
 
 /* ---------- 考试模式 ---------- */
+function renderExamHistory(){
+  const box=document.getElementById('examHistory'); if(!box) return;
+  if(!examHistory.length){ box.innerHTML='<p class="mut" style="margin:12px 0 0">还没有考试记录，考完一套成绩会保留在这里。</p>'; return; }
+  const best=Math.max(...examHistory.map(e=>e.total));
+  const avg=Math.round(examHistory.reduce((a,e)=>a+e.total,0)/examHistory.length);
+  let h='<h3 style="margin:16px 0 8px">历次成绩（共 '+examHistory.length+' 次 · 最高 '+best+' · 平均 '+avg+'）</h3>';
+  h+=examHistory.map(e=>{
+    const d=new Date(e.t);
+    const ds=(d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><span>'+ds+'</span><span><b style="font-size:18px">'+e.total+'</b> 分 <span class="mut">单选 '+e.s+'/60 · 多选 '+e.m+'/40 · 用时 '+fmtTime(e.dur)+'</span></span></div>';
+  }).join('');
+  h+='<button class="btn ghost small" style="margin-top:10px" onclick="clearExamHistory()">清空成绩记录</button>';
+  box.innerHTML=h;
+}
+function clearExamHistory(){
+  if(confirm('确定清空全部 '+examHistory.length+' 次考试成绩吗？')){ examHistory=[]; localStorage.setItem(EKEY,'[]'); renderExamHistory(); }
+}
 let exam=null, timerInt=null;
 function startExam(){
   const singles=shuffle(QS.filter(q=>q[1]===0)).slice(0,60);
@@ -437,7 +472,7 @@ function renderExam(){
   const q=exam.list[exam.idx], st={sel:exam.answers[exam.idx], judged:false};
   const done=exam.answers.filter(a=>a.size).length;
   let h='<div class="card">';
-  h+='<div class="meta"><span>第 '+(exam.idx+1)+' / 100 题（'+(exam.idx<40?'单选部分':'多选部分')+'）· 已答 '+done+'</span>'
+  h+='<div class="meta"><span>第 '+(exam.idx+1)+' / 100 题（'+(exam.idx<60?'单选部分':'多选部分')+'）· 已答 '+done+'</span>'
     +(exam.timer?'<span class="timer" id="examTimer">剩余 '+fmtTime(Math.max(0,30*60*1000-(Date.now()-exam.start)))+'</span>':'')+'</div>';
   h+='<div class="bar"><i style="width:'+(done/100*100)+'%"></i></div>';
   h+='<div id="eQ">'+questionHTML(q,st,{onPick:'pickExam'})+'</div>';
@@ -446,7 +481,7 @@ function renderExam(){
   h+='<button class="btn" onclick="moveExam(1)" '+(exam.idx===99?'disabled':'')+'>下一题</button></div>';
   h+='<button class="btn" style="width:100%;margin-top:12px;background:var(--ink)" onclick="submitExam()">交卷</button>';
   h+='<div class="grid">'+exam.list.map((_,i)=>'<button class="'+(exam.answers[i].size?'done ':'')+(i===exam.idx?'cur ':'')+(exam.marks.has(i)?'mark':'')+'" onclick="jumpExam('+i+')">'+(i+1)+'</button>').join('')+'</div>';
-  h+='<p class="mut">答题卡：1–40 单选，41–100 多选；红色为已答，★ 为标记。</p></div>';
+  h+='<p class="mut">答题卡：1–60 单选，61–100 多选；红色为已答，★ 为标记。</p></div>';
   document.getElementById('examBox').innerHTML=h;
 }
 function pickExam(L){
@@ -469,12 +504,14 @@ function submitExam(auto){
   exam.list.forEach((q,i)=>{
     const ok=[...exam.answers[i]].sort().join('')===q[5];
     if(ok){ if(q[1]===0)sScore++; else mScore++; }
-    else addWrong(q.id);
+    else bumpWrong(q.id);
     if(exam.marks.has(i)){ markedN++; addWrong(q.id); }
   });
   const total=sScore+mScore;
+  examHistory.unshift({t:Date.now(), total:total, s:sScore, m:mScore, dur:Date.now()-exam.start});
+  localStorage.setItem(EKEY, JSON.stringify(examHistory));
   let h='<div class="card center"><p class="mut" style="margin:0">考试成绩（满分 100）</p><div class="score">'+total+'</div>';
-  h+='<p>单选 '+sScore+' / 40 分　·　多选 '+mScore+' / 60 分</p>';
+  h+='<p>单选 '+sScore+' / 60 分　·　多选 '+mScore+' / 40 分</p>';
   h+='<p class="mut">用时 '+fmtTime(Date.now()-exam.start)+'　·　答错 '+(100-total)+' 题已加入错题本'+(markedN?'　·　标记的 '+markedN+' 题也已加入':'')+'</p>';
   h+='<div class="row" style="justify-content:center"><button class="btn" onclick="startExam()">再考一套</button>';
   h+='<label class="chk"><input type="checkbox" id="onlyWrong" onchange="renderReview()"> 只看错题</label></div></div>';
@@ -500,6 +537,32 @@ function renderReview(){
 function noop(){}
 
 /* ---------- 错题本 ---------- */
+function showWrongPage(pg){
+  document.getElementById('wTabList').classList.toggle('on',pg==='list');
+  document.getElementById('wTabFreq').classList.toggle('on',pg==='freq');
+  document.getElementById('wListCard').classList.toggle('hidden',pg!=='list');
+  document.getElementById('wFreqCard').classList.toggle('hidden',pg!=='freq');
+  if(pg==='freq') renderHighFreq();
+}
+function freqItems(){
+  return Object.keys(wrongCount).map(id=>byId(+id)).filter(q=>q&&(wrongCount[q.id]||0)>=2)
+    .sort((a,b)=>(wrongCount[b.id]-wrongCount[a.id])||a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
+}
+function renderHighFreq(){
+  const items=freqItems();
+  document.getElementById('hfCount').textContent='错 2 次及以上的题共 '+items.length+' 道，按错误次数从多到少排';
+  document.getElementById('hfList').innerHTML = items.length? items.map(q=>
+    '<div class="witem"><div class="meta"><span>'+(q[1]===0?'<span class="tag">单选</span>':'<span class="tag multi">多选</span>')+' '+esc(CHAPTERS[q[0]])+' · 第'+q[2]+'题</span>'
+    +'<span style="color:var(--bad);font-weight:700">错 '+wrongCount[q.id]+' 次</span></div>'
+    +'<div class="stem">'+esc(q[3])+'</div>'
+    +'<div class="ansline">'+q[4].map((o,i)=>LETTERS[i]+'. '+esc(o)).join('　')+'<br>正确答案：<b>'+q[5]+'</b></div></div>'
+  ).join('') : '<p class="center mut">还没有错 2 次以上的题，继续保持！</p>';
+}
+function startFreqRedo(){
+  const items=shuffle(freqItems());
+  if(!items.length){ alert('还没有高频错题可重练'); return; }
+  startRedoList(items);
+}
 function renderWrong(){
   const ch=+document.getElementById('wChapter').value;
   const items=[...wrongSet].map(byId).filter(q=>ch<0||q[0]===ch)
@@ -507,7 +570,7 @@ function renderWrong(){
   document.getElementById('wCount').textContent='错题共 '+wrongSet.size+' 道'+(ch>=0?'，本章 '+items.length+' 道':'')+'（保存在本机浏览器，刷新不丢）';
   document.getElementById('wList').innerHTML = items.length? items.map(q=>
     '<div class="witem"><div class="meta"><span>'+(q[1]===0?'<span class="tag">单选</span>':'<span class="tag multi">多选</span>')+' '+esc(CHAPTERS[q[0]])+' · 第'+q[2]+'题</span>'
-    +'<button class="btn ghost small" onclick="removeWrong('+q.id+')">移除</button></div>'
+    +'<span>'+(wrongCount[q.id]?'<span style="color:var(--bad);font-weight:700;margin-right:8px">错 '+wrongCount[q.id]+' 次</span>':'')+'<button class="btn ghost small" onclick="removeWrong('+q.id+')">移除</button></span></div>'
     +'<div class="stem">'+esc(q[3])+'</div>'
     +'<div class="ansline">'+q[4].map((o,i)=>LETTERS[i]+'. '+esc(o)).join('　')+'<br>正确答案：<b>'+q[5]+'</b></div></div>'
   ).join('') : '<p class="center mut">暂无错题，继续保持！</p>';
@@ -524,6 +587,9 @@ function startRedo(){
   const ch=+document.getElementById('wChapter').value;
   const items=shuffle([...wrongSet].map(byId).filter(q=>ch<0||q[0]===ch));
   if(!items.length){ alert('错题本里没有可重练的题目'); return; }
+  startRedoList(items);
+}
+function startRedoList(items){
   redo={list:items, idx:0, state:null};
   document.getElementById('wSetup').classList.add('hidden');
   document.getElementById('rSession').classList.remove('hidden');
@@ -572,6 +638,8 @@ function pickRedo(L){
 function judgeRedo(){
   if(redo.state.judged || !redo.state.sel.size) return;
   redo.state.judged=true;
+  const q=redo.list[redo.idx];
+  if([...redo.state.sel].sort().join('')!==q[5]) bumpWrong(q.id);
   keepScroll(()=>{ document.getElementById('rQ').innerHTML=questionHTML(redo.list[redo.idx],redo.state,{onPick:'pickRedo'}); renderRedoActions(); });
 }
 function redoNext(remove){
@@ -581,6 +649,7 @@ function redoNext(remove){
 
 saveWrong();
 buildPractice();
+renderExamHistory();
 
 // ---- 题目检索 ----
 function hl(t,kw){const e=esc(t);if(!kw)return e;return e.split(esc(kw)).join('<mark>'+esc(kw)+'</mark>');}
