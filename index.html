@@ -520,13 +520,20 @@ function submitExam(auto){
   let h='<div class="card center"><p class="mut" style="margin:0">考试成绩（满分 100）</p><div class="score">'+total+'</div>';
   h+='<p>单选 '+sScore+' / 60 分　·　多选 '+mScore+' / 40 分</p>';
   h+='<p class="mut">用时 '+fmtTime(Date.now()-exam.start)+'　·　答错 '+(100-total)+' 题已加入错题本'+(markedN?'　·　标记的 '+markedN+' 题也已加入':'')+'</p>';
-  h+='<div class="row" style="justify-content:center"><button class="btn" onclick="startExam()">再考一套</button>';
+  h+='<div class="row" style="justify-content:center"><button class="btn" onclick="startExam()">再考一套</button><button class="btn ghost" onclick="backToExamHome()">返回考试首页</button>';
   h+='<label class="chk"><input type="checkbox" id="onlyWrong" onchange="renderReview()"> 只看错题</label></div></div>';
   h+='<div id="reviewBox"></div>';
   document.getElementById('examBox').classList.add('hidden');
   const r=document.getElementById('examResult');
   r.classList.remove('hidden'); r.innerHTML=h;
   renderReview();
+  window.scrollTo(0,0);
+}
+function backToExamHome(){
+  document.getElementById('examResult').classList.add('hidden');
+  document.getElementById('examBox').classList.add('hidden');
+  document.getElementById('examHome').classList.remove('hidden');
+  renderExamHistory();
   window.scrollTo(0,0);
 }
 function renderReview(){
