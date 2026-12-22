@@ -145,7 +145,7 @@ body.session main{padding-top:12px}
 <section id="view-exam" class="hidden">
   <div id="examHome" class="card">
     <h2 style="margin:4px 0 10px">模拟考试</h2>
-    <p>随机抽 <b>40 道单选 + 60 道多选</b>，每题 1 分，满分 <b>100 分</b>。多选题全部选对才得分，漏选、错选均不得分。</p>
+    <p>随机抽 <b>60 道单选 + 40 道多选</b>，每题 1 分，满分 <b>100 分</b>。多选题全部选对才得分，漏选、错选均不得分。</p>
     <p class="mut">答题过程中不显示对错，可跳题、标记（★），交卷后统一出分并逐题回顾；答错的题和标记的题都会进入错题本。</p>
     <div class="row" style="margin:14px 0">
       <label class="chk"><input type="checkbox" id="timerOn" checked> 30分钟倒计时，到时自动交卷（和12月27日机考时长一致；取消勾选则不限时）</label>
@@ -420,8 +420,8 @@ buildMemo();
 /* ---------- 考试模式 ---------- */
 let exam=null, timerInt=null;
 function startExam(){
-  const singles=shuffle(QS.filter(q=>q[1]===0)).slice(0,40);
-  const multis=shuffle(QS.filter(q=>q[1]===1)).slice(0,60);
+  const singles=shuffle(QS.filter(q=>q[1]===0)).slice(0,60);
+  const multis=shuffle(QS.filter(q=>q[1]===1)).slice(0,40);
   exam={list:singles.concat(multis), idx:0,
         answers:singles.concat(multis).map(()=>new Set()),
         marks:new Set(), start:Date.now(), timer:document.getElementById('timerOn').checked};
