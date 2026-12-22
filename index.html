@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>毛概答题小程序</title>
 <style>
-:root{--bg:#fafafa;--card:#fff;--ink:#1a1a1a;--mut:#888;--line:#e3e3e3;--ok:#1e7a46;--ok-bg:#eef6f1;--sel:#f2f2f2}
+:root{--bg:#fafafa;--card:#fff;--ink:#1a1a1a;--mut:#888;--line:#e3e3e3;--ok:#1e7a46;--ok-bg:#e6f4ec;--bad:#c0392b;--bad-bg:#fdecea;--sel:#f2f2f2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55}
 header{background:#fff;border-bottom:1px solid var(--line);padding:16px 16px 12px}
@@ -37,12 +37,12 @@ select{font-size:15px;padding:9px 10px;border:1px solid var(--line);border-radiu
 .opt.sel .k{background:var(--ink);border-color:var(--ink);color:#fff}
 .opt.right{border-color:var(--ok);background:var(--ok-bg)}
 .opt.right .k{background:var(--ok);border-color:var(--ok);color:#fff}
-.opt.wrong{border-color:var(--ink);background:#fff;text-decoration:line-through}
-.opt.wrong .k{background:#fff;border-color:var(--ink);color:var(--ink)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.wrong .k{background:var(--bad);border-color:var(--bad);color:#fff}
 .opt:disabled{cursor:default;opacity:1}
 .feedback{border-radius:8px;padding:12px 14px;font-size:15.5px;margin:6px 0 12px;display:none}
 .feedback.ok{display:block;background:var(--ok-bg);color:var(--ok)}
-.feedback.bad{display:block;background:var(--sel);color:var(--ink)}
+.feedback.bad{display:block;background:var(--bad-bg);color:var(--bad)}
 .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:8px 0 14px}
 .bar i{display:block;height:100%;background:var(--ink);transition:width .25s}
 .navbtns{display:flex;gap:10px;margin-top:6px}
