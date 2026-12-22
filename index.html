@@ -331,6 +331,11 @@ function renderPractice(){
   let h='<div class="card">';
   h+='<div class="meta"><span>第 '+(pIdx+1)+' / '+pList.length+' 题'+(pOrder==='rand'?'（随机）':'')+'</span><button class="btn ghost small" id="pMarkBtn" onclick="togglePracticeMark()"></button></div>';
   h+='<div class="bar"><i style="width:'+((pIdx+1)/pList.length*100)+'%"></i></div>';
+  if(pOrder==='seq'){
+    h+='<div class="row" style="margin-bottom:12px"><span class="mut">定位到第</span>'
+      +'<input type="number" id="pJump" min="1" max="'+pList.length+'" value="'+(pIdx+1)+'" style="width:76px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">'
+      +'<span class="mut">题</span><button class="btn ghost small" onclick="jumpPractice()">跳转</button></div>';
+  }
   h+='<div id="pQ">'+questionHTML(q,pState,{onPick:'pickPractice'})+'</div>';
   h+='<div id="pActions"></div>';
   h+='<div class="navbtns"><button class="btn ghost" onclick="movePractice(-1)" '+(pIdx===0?'disabled':'')+'>上一题</button>';
@@ -371,6 +376,14 @@ function judgePractice(){
   const stTxt2='本轮已答 '+pDone+' 题，答对 '+pRight+' 题';
   document.getElementById('pStats').textContent=stTxt2;
   document.getElementById('pStats2').textContent=stTxt2;
+}
+function jumpPractice(){
+  const v=parseInt(document.getElementById('pJump').value,10);
+  if(!v) return;
+  pIdx=Math.min(pList.length-1,Math.max(0,v-1));
+  saveProgress(pProgKey,pIdx);
+  renderPractice();
+  window.scrollTo(0,0);
 }
 function movePractice(d){
   if(d>0 && pIdx===pList.length-1){
